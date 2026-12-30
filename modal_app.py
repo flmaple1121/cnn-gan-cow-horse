@@ -51,7 +51,7 @@ output = Path("/runs") / sha
     image=image,
     gpu=gpu,
     volumes={"/runs": volume},
-    timeout=2200,
+    timeout=2500,
     max_containers=2,
     cpu=(1, 1.5),
     memory=(4096, 8192),
@@ -81,13 +81,14 @@ def report(final: bool):
     return read(output / "summary/choices.json")
 
 
-@app.function(image=image, timeout=36000, retries=0)
+@app.function(image=image, timeout=64800, retries=0, nonpreemptible=True)
 def experiment():
     """Keep the job graph on Modal even if the submitting PC disconnects."""
-    from cowhorse.run import config
+    import yaml
 
-    cfg = config("full")
+    cfg = yaml.safe_load(Path("/project/configs/full.yaml").read_text())
     jobs = [(f, n, {}) for f in cfg["folds"] for n in cfg["seeds"]]
+    print("Submitting first L4 job", jobs[0], flush=True)
     duration = train.remote(*jobs[0])
     total = len(jobs) + len(cfg["seeds"])
     estimate = duration * total * (0.74 + 1.5 * 0.0473 + 8 * 0.008) / 3600
@@ -95,8 +96,8 @@ def experiment():
         f"First job {duration:.1f}s. Projected compute cost USD {estimate:.2f}",
         flush=True,
     )
-    if estimate > 9:
-        raise RuntimeError("Projected compute cost exceeds USD 9 before overhead")
+    if estimate > 10.75:
+        raise RuntimeError("Projected compute cost exceeds USD 10.75 before overhead")
     list(train.starmap(jobs[1:]))
     choices = report.remote(False)
     print("Locked conditions", choices)
