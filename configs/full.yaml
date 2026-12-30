@@ -1,0 +1,10 @@
+seeds: [11, 21, 31]
+folds: [0, 1, 2, 3, 4]
+gan: 4000
+vae: 3000
+diffusion: 8000
+classifier: 500
+pool: 256
+ddim: 50
+checkpoint: 250
+amp: true

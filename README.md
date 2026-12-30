@@ -1,5 +1,11 @@
 # CNN, GAN Augmentation and CycleGAN on a Cow-Horse Dataset
 
+## New experiment · GAN, VAE and diffusion
+
+Open the [two-T4 Kaggle pilot](notebooks/augmentation.ipynb) with Internet enabled. It pulls a pinned copy of the Python modules and all 164 images directly from GitHub. See the [experiment guide](EXPERIMENT.md) for the controls, filtering, GPU schedule, output files and Modal workflow. The new comparison has no published training results yet.
+
+## Original course project
+
 A PyTorch machine vision project by **Qifeng Liu**, completed at Université Paris-Saclay. It studies classification, synthetic data augmentation, and unpaired image translation in a small-data setting: **82 training images and 82 test images**.
 
 The main models are trained from scratch. The project combines a compact CNN, class-specific GANs starting from random noise, manually curated synthetic samples, and a residual CycleGAN with PatchGAN discriminators.

@@ -1,0 +1,10 @@
+seeds: [11]
+folds: [0]
+gan: 200
+vae: 200
+diffusion: 200
+classifier: 50
+pool: 128
+ddim: 50
+checkpoint: 25
+amp: true

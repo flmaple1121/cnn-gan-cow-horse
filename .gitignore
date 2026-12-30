@@ -5,6 +5,9 @@ __pycache__/
 .idea/
 .vscode/
 report_outputs/
+pilot_outputs/
+.pytest_cache/
+.ruff_cache/
 .env
 .env.*
 !.env.example
