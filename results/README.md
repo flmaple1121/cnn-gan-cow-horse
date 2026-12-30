@@ -1,5 +1,9 @@
 # Saved experiment artifacts
 
+The [dual-T4 pilot](pilot/README.md) contains the new ResNet, GAN, VAE and diffusion comparison. Its validation views differ from the original test animals.
+
+## Original course submission
+
 - `tables/task1_task2_comparison.csv`: authoritative final baseline-versus-manual-augmentation comparison.
 - `tables/task1_seed_results.csv`: individual CNN seeds; the final ensemble averages logits rather than accuracies.
 - `tables/dataset_split_summary.csv`: the 41-per-class, per-split input counts.

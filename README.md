@@ -2,7 +2,9 @@
 
 ## New experiment · GAN, VAE and diffusion
 
-Open the [two-T4 Kaggle pilot](notebooks/augmentation.ipynb) with Internet enabled. It pulls a pinned copy of the Python modules and all 164 images directly from GitHub. See the [experiment guide](EXPERIMENT.md) for the controls, filtering, GPU schedule, output files and Modal workflow. The new comparison has no published training results yet.
+The [Kaggle pilot results](results/pilot/README.md) cover one fold and one seed. Both controls classified 17 of 18 views correctly. The diffusion samples still resemble noise, even where downstream accuracy reached 18/18. Full cross-validation remains pending.
+
+Open the [two-T4 Kaggle pilot](notebooks/augmentation.ipynb) with Internet enabled. It pulls a pinned copy of the Python modules and all 164 images directly from GitHub. See the [experiment guide](EXPERIMENT.md) for the controls, filtering, GPU schedule, output files and Modal workflow.
 
 ## Original course project
 
