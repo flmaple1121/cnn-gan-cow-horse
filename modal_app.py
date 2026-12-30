@@ -9,9 +9,6 @@ import modal
 
 app = modal.App("cowhorse-augmentation")
 volume = modal.Volume.from_name("cowhorse-experiments", create_if_missing=True)
-gpu = os.environ.get("COWHORSE_GPU", "L4")
-if gpu != "L4":
-    raise ValueError("The resource budget is for L4 only")
 base = Path(__file__).resolve().parent
 sha = (
     os.environ.get("COWHORSE_SHA")
@@ -49,9 +46,9 @@ output = Path("/runs") / sha
 
 @app.function(
     image=image,
-    gpu=gpu,
+    gpu=["L4", "A10G"],
     volumes={"/runs": volume},
-    timeout=2500,
+    timeout=2000,
     max_containers=2,
     cpu=(1, 1.5),
     memory=(4096, 8192),
@@ -88,10 +85,11 @@ def experiment():
 
     cfg = yaml.safe_load(Path("/project/configs/full.yaml").read_text())
     jobs = [(f, n, {}) for f in cfg["folds"] for n in cfg["seeds"]]
-    print("Submitting first L4 job", jobs[0], flush=True)
+    print("Submitting first job, L4 preferred with A10 fallback", jobs[0], flush=True)
     duration = train.remote(*jobs[0])
     total = len(jobs) + len(cfg["seeds"])
-    estimate = duration * total * (0.74 + 1.5 * 0.0473 + 8 * 0.008) / 3600
+    # Use the higher rate because later calls may land on either accelerator.
+    estimate = duration * total * (0.99 + 1.5 * 0.0473 + 8 * 0.008) / 3600
     print(
         f"First job {duration:.1f}s. Projected compute cost USD {estimate:.2f}",
         flush=True,
