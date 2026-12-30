@@ -34,10 +34,10 @@ Use the same pinned revision as the pilot. Review [full.yaml](configs/full.yaml)
 
 ```bash
 python -m pip install modal
-COWHORSE_GPU=L4 modal run modal_app.py --approved
+modal run --detach modal_app.py::main --approved
 ```
 
-Set `COWHORSE_GPU=A10G` for the alternative. The Modal application schedules at most two one-GPU fold jobs concurrently. Its volume stores resumable outputs under the Git revision. A local `--profile full` run performs cross-validation only. Modal also runs the final phase. Across three seeds and five folds, audit 60 generator fits and 390 classifier fits. Lock one condition per generator by mean validation accuracy, then macro-F1, lower ratio and raw samples in that order. Refit on all training views for 12 generator fits and 15 classifier fits. Report the two controls and three selected conditions on the test set. Retrieve the run using the volume command printed on completion.
+The L4 launcher runs a full fold and seed first. If extrapolated compute at the configured CPU and RAM limits exceeds $9, the remaining jobs wait for review. Each GPU job has a 2,200-second timeout. Startup, preemptions and other charges can change actual costs. This estimate is not a billing cap. The Modal application schedules at most two one-GPU fold jobs concurrently. Its volume stores resumable outputs under the Git revision. A local `--profile full` run performs cross-validation only. Modal also runs the final phase. Across three seeds and five folds, audit 60 generator fits and 390 classifier fits. Lock one condition per generator by mean validation accuracy, then macro-F1, lower ratio and raw samples in that order. Refit on all training views for 12 generator fits and 15 classifier fits. Report the two controls and three selected conditions on the test set. Retrieve the run using the volume command printed on completion.
 
 ## Checks
 

@@ -2,6 +2,7 @@
 
 import os
 import subprocess
+import time
 from pathlib import Path
 
 import modal
@@ -9,8 +10,8 @@ import modal
 app = modal.App("cowhorse-augmentation")
 volume = modal.Volume.from_name("cowhorse-experiments", create_if_missing=True)
 gpu = os.environ.get("COWHORSE_GPU", "L4")
-if gpu not in ("L4", "A10G"):
-    raise ValueError("Select L4 or A10G")
+if gpu != "L4":
+    raise ValueError("The resource budget is for L4 only")
 base = Path(__file__).resolve().parent
 sha = (
     os.environ.get("COWHORSE_SHA")
@@ -32,7 +33,13 @@ image = (
         "lpips==0.1.4",
         "scipy",
     )
-    .env({"COWHORSE_SHA": sha, "PYTHONPATH": "/project", "TORCH_HOME": "/tmp/weights"})
+    .env({"TORCH_HOME": "/opt/weights", "OMP_NUM_THREADS": "2"})
+    .run_commands(
+        'python -c "import torch, torchvision, lpips; '
+        "torch.hub.load('facebookresearch/dinov2:7764ea0f912e53c92e82eb78a2a1631e92725fc8', 'dinov2_vits14', trust_repo=True, skip_validation=True); "
+        "torchvision.models.inception_v3(weights='DEFAULT'); lpips.LPIPS(net='alex')\""
+    )
+    .env({"COWHORSE_SHA": sha, "PYTHONPATH": "/project"})
     .add_local_dir(base / "Newdata", "/project/Newdata")
     .add_local_dir(base / "configs", "/project/configs")
     .add_local_dir(base / "cowhorse", "/project/cowhorse", ignore=["**/__pycache__/**"])
@@ -41,9 +48,18 @@ output = Path("/runs") / sha
 
 
 @app.function(
-    image=image, gpu=gpu, volumes={"/runs": volume}, timeout=21600, max_containers=2
+    image=image,
+    gpu=gpu,
+    volumes={"/runs": volume},
+    timeout=2200,
+    max_containers=2,
+    cpu=(1, 1.5),
+    memory=(4096, 8192),
+    scaledown_window=5,
+    retries=0,
 )
-def train(fold: int, n: int, choices: dict):
+def train(fold: int | str, n: int, choices: dict):
+    start = time.monotonic()
     from cowhorse.run import run_job
 
     volume.reload()
@@ -51,6 +67,7 @@ def train(fold: int, n: int, choices: dict):
         run_job(output, "full", fold, n, choices)
     finally:
         volume.commit()
+    return time.monotonic() - start
 
 
 @app.function(image=image, volumes={"/runs": volume}, timeout=1800)
@@ -64,18 +81,34 @@ def report(final: bool):
     return read(output / "summary/choices.json")
 
 
+@app.function(image=image, timeout=36000, retries=0)
+def experiment():
+    """Keep the job graph on Modal even if the submitting PC disconnects."""
+    from cowhorse.run import config
+
+    cfg = config("full")
+    jobs = [(f, n, {}) for f in cfg["folds"] for n in cfg["seeds"]]
+    duration = train.remote(*jobs[0])
+    total = len(jobs) + len(cfg["seeds"])
+    estimate = duration * total * (0.74 + 1.5 * 0.0473 + 8 * 0.008) / 3600
+    print(
+        f"First job {duration:.1f}s. Projected compute cost USD {estimate:.2f}",
+        flush=True,
+    )
+    if estimate > 9:
+        raise RuntimeError("Projected compute cost exceeds USD 9 before overhead")
+    list(train.starmap(jobs[1:]))
+    choices = report.remote(False)
+    print("Locked conditions", choices)
+    list(train.starmap([("final", n, choices) for n in cfg["seeds"]]))
+    report.remote(True)
+    print("Download with modal volume get cowhorse-experiments", sha)
+
+
 @app.local_entrypoint()
 def main(approved: bool = False):
     if not approved:
         raise ValueError("Review the cost estimate before passing --approved")
     if subprocess.check_output(["git", "status", "--porcelain"], cwd=base).strip():
         raise ValueError("Run from a clean, committed checkout")
-    from cowhorse.run import config
-
-    cfg = config("full")
-    list(train.starmap([(f, n, {}) for f in cfg["folds"] for n in cfg["seeds"]]))
-    choices = report.remote(False)
-    print("Locked conditions", choices)
-    list(train.starmap([("final", n, choices) for n in cfg["seeds"]]))
-    report.remote(True)
-    print("Download with modal volume get cowhorse-experiments", sha)
+    experiment.remote()

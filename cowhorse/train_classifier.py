@@ -54,6 +54,8 @@ def classify(root, name, train, val, rows, cfg, n):
     classes = dataset(root, name, x, y)
     seed(n, device)
     model = resnet().to(device)
+    if device.type == "cuda":
+        model.to(memory_format=torch.channels_last)
     opt = torch.optim.AdamW(model.parameters(), lr=0.001, weight_decay=0.0001)
     lr = torch.optim.lr_scheduler.CosineAnnealingLR(opt, cfg["classifier"])
     checkpoint = root / (name + ".weights.pt")

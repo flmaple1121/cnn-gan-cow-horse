@@ -47,6 +47,8 @@ def fit(kind, x, y, root, cfg, n):
         return g.eval()
     vae = kind == "vae"
     model = (VAE() if vae else UNet()).to(device)
+    if device.type == "cuda":
+        model.to(memory_format=torch.channels_last)
     models = {"model": model}
     if not vae:
         ema = copy.deepcopy(model).eval().requires_grad_(False)

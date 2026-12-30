@@ -5,7 +5,12 @@ import os
 import platform
 import subprocess
 import time
-from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
+from concurrent.futures import (
+    FIRST_COMPLETED,
+    ProcessPoolExecutor,
+    ThreadPoolExecutor,
+    wait,
+)
 from multiprocessing import get_context
 from pathlib import Path
 
@@ -185,10 +190,12 @@ def run_job(output, profile, fold, n, choices=None):
                 ],
                 stdout=log,
             )
+            # A single GPU needs no child interpreter inside the Modal container.
+            executor = ThreadPoolExecutor if gpu_count == 1 else ProcessPoolExecutor
             workers = [
-                ProcessPoolExecutor(
+                executor(
                     1,
-                    mp_context=get_context("spawn"),
+                    **({"mp_context": get_context("spawn")} if gpu_count > 1 else {}),
                     initializer=init_worker,
                     initargs=(i, root, cfg, fold, n),
                 )
