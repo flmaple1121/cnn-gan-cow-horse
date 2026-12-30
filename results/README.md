@@ -1,6 +1,6 @@
 # Saved experiment artifacts
 
-The [dual-T4 pilot](pilot/README.md) contains the new ResNet, GAN, VAE and diffusion comparison. Its validation views differ from the original test animals.
+The [full Modal results](full/README.md) compare ResNet controls with GAN, VAE and diffusion augmentation across five folds and three seeds. The [dual-T4 pilot](pilot/README.md) records the preliminary timing and quality checks.
 
 ## Original course submission
 

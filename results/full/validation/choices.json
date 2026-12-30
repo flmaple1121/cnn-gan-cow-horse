@@ -1,0 +1,5 @@
+{
+  "gan": "gan_raw_25",
+  "vae": "vae_raw_25",
+  "diffusion": "diffusion_raw_25"
+}

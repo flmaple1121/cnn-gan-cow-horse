@@ -1,8 +1,10 @@
 # CNN, GAN Augmentation and CycleGAN on a Cow-Horse Dataset
 
-## New experiment · GAN, VAE and diffusion
+## Full experiment · GAN, VAE and diffusion
 
-The [Kaggle pilot results](results/pilot/README.md) cover one fold and one seed. Both controls classified 17 of 18 views correctly. The diffusion samples still resemble noise, even where downstream accuracy reached 18/18. Full cross-validation remains pending.
+The [full experiment](results/full/README.md) covers five viewpoint folds, three seeds and a final evaluation on two different animals. Standard augmentation reached 100% on held-out views and 51.22% on the test animals. No selected synthetic condition improved that test mean. Thirteen of 15 final classifiers predicted cow for every test image.
+
+The [Kaggle pilot](results/pilot/README.md) used shorter training schedules to check execution and estimate costs.
 
 Open the [two-T4 Kaggle pilot](notebooks/augmentation.ipynb) with Internet enabled. It pulls a pinned copy of the Python modules and all 164 images directly from GitHub. See the [experiment guide](EXPERIMENT.md) for the controls, filtering, GPU schedule, output files and Modal workflow.
 
