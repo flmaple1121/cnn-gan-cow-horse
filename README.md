@@ -4,6 +4,8 @@
 
 The [full experiment](results/full/README.md) covers five viewpoint folds, three seeds and a final evaluation on two different animals. Standard augmentation reached 100% on held-out views and 51.22% on the test animals. No selected synthetic condition improved that test mean. Thirteen of 15 final classifiers predicted cow for every test image.
 
+The [generator ablations](results/ablations/README.md) compare longer training, VGG perceptual loss, DDIM sampling length, attention and classifier-free guidance on fold 0 across three seeds. They include matched image grids and separate checks on held-out views.
+
 The [Kaggle pilot](results/pilot/README.md) used shorter training schedules to check execution and estimate costs.
 
 Open the [two-T4 Kaggle pilot](notebooks/augmentation.ipynb) with Internet enabled. It pulls a pinned copy of the Python modules and all 164 images directly from GitHub. See the [experiment guide](EXPERIMENT.md) for the controls, filtering, GPU schedule, output files and Modal workflow.
