@@ -32,13 +32,15 @@ def networks(device):
 
 
 @torch.inference_mode()
-def evaluate(root, kind, names, train, val, nets):
+def evaluate(root, kind, names, train, val, nets, *, reference_root=None):
     inc, percept = nets
     x, y = train
     vx, vy = val
     device = x.device
     baseline = resnet().to(device)
-    baseline.load_state_dict(load(root / "real.weights.pt")["model"])
+    baseline.load_state_dict(
+        load((reference_root or root) / "real.weights.pt")["model"]
+    )
 
     def features(imgs):
         return torch.cat([inc(normalized(b, 299)) for b in imgs.split(16)])

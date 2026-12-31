@@ -10,7 +10,7 @@ from .models.vae import VAE
 from .runtime import Fit, seed
 
 
-def fit(kind, x, y, root, cfg, n):
+def fit(kind, x, y, root, cfg, n, *, perceptual=None, guided=False):
     device = x.device
     seed(n, device)
     if kind.startswith("gan"):
@@ -46,7 +46,7 @@ def fit(kind, x, y, root, cfg, n):
         run.run(cfg["gan"], 8, step)
         return g.eval()
     vae = kind == "vae"
-    model = (VAE() if vae else UNet()).to(device)
+    model = (VAE() if vae else UNet(guided=guided)).to(device)
     if device.type == "cuda":
         model.to(memory_format=torch.channels_last)
     models = {"model": model}
@@ -62,6 +62,8 @@ def fit(kind, x, y, root, cfg, n):
             if vae:
                 rec, kl = model(x[idx], y[idx])
                 loss = (x[idx] - rec.float()).abs().mean() + 0.01 * min(1, i / 500) * kl
+                if perceptual is not None:
+                    loss = loss + 0.01 * perceptual(rec.float(), x[idx])
             else:
                 loss = model.loss(x[idx], y[idx])
         run.update(loss, opt)

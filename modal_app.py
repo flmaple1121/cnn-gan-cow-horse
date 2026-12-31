@@ -1,4 +1,4 @@
-"""Full experiment only. Launch after reviewing pilot timings and approving costs."""
+"""Modal entry points for the full experiment and paired generator ablations."""
 
 import os
 import subprocess
@@ -35,6 +35,9 @@ image = (
         'python -c "import torch, torchvision, lpips; '
         "torch.hub.load('facebookresearch/dinov2:7764ea0f912e53c92e82eb78a2a1631e92725fc8', 'dinov2_vits14', trust_repo=True, skip_validation=True); "
         "torchvision.models.inception_v3(weights='DEFAULT'); lpips.LPIPS(net='alex')\""
+    )
+    .run_commands(
+        """python -c "import torchvision; torchvision.models.vgg16(weights='DEFAULT')" """
     )
     .env({"COWHORSE_SHA": sha, "PYTHONPATH": "/project"})
     .add_local_dir(base / "Newdata", "/project/Newdata")
@@ -111,3 +114,74 @@ def main(approved: bool = False):
     if subprocess.check_output(["git", "status", "--porcelain"], cwd=base).strip():
         raise ValueError("Run from a clean, committed checkout")
     experiment.remote()
+
+
+def run_ablation(job, n):
+    from cowhorse.ablation import SOURCE, run
+
+    volume.reload()
+    try:
+        return run(
+            output / "ablations" / f"{job}-{n}",
+            Path("/runs") / SOURCE / f"fold-0_seed-{n}",
+            job,
+            n,
+        )
+    finally:
+        volume.commit()
+
+
+resources = {
+    "image": image,
+    "gpu": ["L4", "A10G"],
+    "volumes": {"/runs": volume},
+    "cpu": (1, 1.5),
+    "memory": (4096, 8192),
+    "scaledown_window": 5,
+    "retries": 0,
+}
+
+
+@app.function(**resources, timeout=1200, max_containers=6)
+def diffusion_job(job: str, n: int):
+    return run_ablation(job, n)
+
+
+@app.function(**resources, timeout=450, max_containers=12)
+def short_job(job: str, n: int):
+    return run_ablation(job, n)
+
+
+@app.function(image=image, timeout=7200, retries=0, nonpreemptible=True)
+def ablation_group():
+    from cowhorse.ablation import JOBS, SEEDS
+
+    calls = [
+        (diffusion_job if job in ("attention", "long_diffusion") else short_job).spawn(
+            job, n
+        )
+        for job in JOBS
+        for n in SEEDS
+    ]
+    results = []
+    failures = []
+    for call in calls:
+        try:
+            results.append(call.get())
+        except Exception as exc:  # noqa: BLE001 - collect every remote failure before exiting
+            failures.append(str(exc))
+    print("Completed jobs", len(results), flush=True)
+    if failures:
+        raise RuntimeError(failures)
+    return results
+
+
+@app.local_entrypoint()
+def ablations(approved: bool = False):
+    if (
+        not approved
+        or subprocess.check_output(["git", "status", "--porcelain"], cwd=base).strip()
+    ):
+        raise ValueError("Run from a clean checkout after approving the compute budget")
+    print("Results:", output / "ablations")
+    ablation_group.remote()
