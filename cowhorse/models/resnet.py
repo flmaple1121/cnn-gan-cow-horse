@@ -24,10 +24,14 @@ class Block(nn.Module):
         return (self.main(x) + self.skip(x)).relu()
 
 
-def resnet():
-    layers = [nn.Conv2d(3, 32, 3, 1, 1, bias=False), nn.BatchNorm2d(32), nn.ReLU()]
-    a = 32
-    for b in (32, 64, 128, 256):
+def resnet(width=32):
+    layers = [
+        nn.Conv2d(3, width, 3, 1, 1, bias=False),
+        nn.BatchNorm2d(width),
+        nn.ReLU(),
+    ]
+    a = width
+    for b in (width, 2 * width, 4 * width, 8 * width):
         layers.extend([Block(a, b), Block(b, b)])
         a = b
     return nn.Sequential(

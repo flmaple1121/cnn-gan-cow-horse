@@ -45,10 +45,36 @@ def predict(model, x):
     return torch.cat([model(b).float() for b in x.split(32)])
 
 
-def fit_classifier(classes, name, checkpoint, cfg, n, *, snapshots=None):
+def luma(x):
+    r, g, b = x.unbind(1)
+    return (0.299 * r + 0.587 * g + 0.114 * b).unsqueeze(1)
+
+
+def grayscale(x):
+    return luma(x).expand_as(x).contiguous()
+
+
+def jitter(x, generator):
+    # Independent per-image factors. Keep sampling and geometry RNG paired with RGB.
+    u = torch.rand(len(x), 6, 1, 1, device=x.device, generator=generator)
+    brightness, contrast, saturation, gains = u.split([1, 1, 1, 3], dim=1)
+    rgb = (x + 1) * 0.5
+    gray = luma(rgb)
+    center = gray.mean((2, 3), keepdim=True)
+    rgb = gray + (rgb - gray) * (0.2 + 1.6 * saturation)
+    rgb = center + (rgb - center) * (0.6 + 0.8 * contrast)
+    rgb = rgb * (0.6 + 0.8 * brightness) * (0.8 + 0.4 * gains)
+    return rgb.clamp_(0, 1).mul_(2).sub_(1)
+
+
+def fit_classifier(
+    classes, name, checkpoint, cfg, n, *, snapshots=None, width=32, strong_color=False
+):
     device = classes[0].device
     seed(n, device)
-    model = resnet().to(device)
+    model = resnet(width).to(device)
+    if strong_color:
+        color_rng = torch.Generator(device=device)
     if device.type == "cuda":
         model.to(memory_format=torch.channels_last)
     opt = torch.optim.AdamW(model.parameters(), lr=0.001, weight_decay=0.0001)
@@ -71,6 +97,8 @@ def fit_classifier(classes, name, checkpoint, cfg, n, *, snapshots=None):
         )
         if name != "real":
             batch = augment(batch)
+        if strong_color:
+            batch = jitter(batch, color_rng.manual_seed(n * 10000 + i))
         with run.autocast():
             loss = F.cross_entropy(model(batch), labels)
         run.update(loss, opt)

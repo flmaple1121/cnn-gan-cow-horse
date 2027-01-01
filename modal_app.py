@@ -1,4 +1,4 @@
-"""Modal runners for the full experiment and classifier duration study."""
+"""Modal runners for the full experiment and paired classifier studies."""
 
 import os
 import subprocess
@@ -124,34 +124,54 @@ def main(approved: bool = False):
     max_containers=10,
     retries=0,
 )
-def duration_job(fold: int | str, n: int):
+def classifier_job(fold: int | str, n: int, variant: str | None):
     from cowhorse.duration import run
 
     volume.reload()
-    key = run(Path("/runs"), fold, n)
+    key = run(Path("/runs"), fold, n, variant)
     volume.commit()
     print("Completed", key, flush=True)
     return key
 
 
 @app.function(image=image, timeout=3600, retries=0, nonpreemptible=True)
-def duration_group():
+def classifier_group(ablations: bool):
+    from cowhorse.duration import WIDTHS
     from cowhorse.run import config
 
     cfg = config("full")
-    jobs = [(f, n) for f in [*cfg["folds"], "final"] for n in cfg["seeds"]]
-    finished = list(duration_job.starmap(jobs, return_exceptions=True))
-    print("Results", finished, flush=True)
+    jobs = [
+        (f, n, variant)
+        for f in [*cfg["folds"], "final"]
+        for n in cfg["seeds"]
+        for variant in (WIDTHS if ablations else [None])
+    ]
+    print("Submitting", len(jobs), "independent classifier jobs", flush=True)
+    finished = []
+    for result in classifier_job.starmap(
+        jobs, order_outputs=False, return_exceptions=True
+    ):
+        finished.append(result)
+        print(f"Finished {len(finished)}/{len(jobs)}: {result}", flush=True)
     if any(isinstance(x, Exception) for x in finished):
-        raise RuntimeError("Incomplete duration study")
+        raise RuntimeError("Incomplete classifier study")
 
 
-@app.local_entrypoint()
-def duration(approved: bool = False):
+def launch_classifiers(approved, ablations):
     if (
         not approved
         or subprocess.check_output(["git", "status", "--porcelain"], cwd=base).strip()
     ):
         raise ValueError("Use a clean checkout and approve the compute budget")
-    print("Results:", output / "duration")
-    duration_group.remote()
+    print("Results:", output / ("classifier_ablations" if ablations else "duration"))
+    classifier_group.remote(ablations)
+
+
+@app.local_entrypoint()
+def duration(approved: bool = False):
+    launch_classifiers(approved, False)
+
+
+@app.local_entrypoint()
+def ablations(approved: bool = False):
+    launch_classifiers(approved, True)
