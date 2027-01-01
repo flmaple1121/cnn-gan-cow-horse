@@ -2,6 +2,8 @@
 
 ## Full experiment · GAN, VAE and diffusion
 
+The [classifier duration study](results/duration/README.md) evaluates seven checkpoints across five conditions, five folds and three seeds. Viewpoint validation favored step 500 across all conditions, while longer training made the classifiers increasingly confident in errors on the two different test animals.
+
 The [full experiment](results/full/README.md) covers five viewpoint folds, three seeds and a final evaluation on two different animals. Standard augmentation reached 100% on held-out views and 51.22% on the test animals. No selected synthetic condition improved that test mean. Thirteen of 15 final classifiers predicted cow for every test image.
 
 The [Kaggle pilot](results/pilot/README.md) used shorter training schedules to check execution and estimate costs.
