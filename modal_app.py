@@ -1,4 +1,4 @@
-"""Full experiment only. Launch after reviewing pilot timings and approving costs."""
+"""Modal runners for the full experiment and classifier duration study."""
 
 import os
 import subprocess
@@ -111,3 +111,47 @@ def main(approved: bool = False):
     if subprocess.check_output(["git", "status", "--porcelain"], cwd=base).strip():
         raise ValueError("Run from a clean, committed checkout")
     experiment.remote()
+
+
+@app.function(
+    image=image,
+    gpu=["L4", "A10G"],
+    volumes={"/runs": volume},
+    cpu=(1, 1.5),
+    memory=(4096, 8192),
+    scaledown_window=5,
+    timeout=600,
+    max_containers=10,
+    retries=0,
+)
+def duration_job(fold: int | str, n: int):
+    from cowhorse.duration import run
+
+    volume.reload()
+    key = run(Path("/runs"), fold, n)
+    volume.commit()
+    print("Completed", key, flush=True)
+    return key
+
+
+@app.function(image=image, timeout=3600, retries=0, nonpreemptible=True)
+def duration_group():
+    from cowhorse.run import config
+
+    cfg = config("full")
+    jobs = [(f, n) for f in [*cfg["folds"], "final"] for n in cfg["seeds"]]
+    finished = list(duration_job.starmap(jobs, return_exceptions=True))
+    print("Results", finished, flush=True)
+    if any(isinstance(x, Exception) for x in finished):
+        raise RuntimeError("Incomplete duration study")
+
+
+@app.local_entrypoint()
+def duration(approved: bool = False):
+    if (
+        not approved
+        or subprocess.check_output(["git", "status", "--porcelain"], cwd=base).strip()
+    ):
+        raise ValueError("Use a clean checkout and approve the compute budget")
+    print("Results:", output / "duration")
+    duration_group.remote()

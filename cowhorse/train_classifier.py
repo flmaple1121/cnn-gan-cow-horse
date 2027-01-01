@@ -45,22 +45,25 @@ def predict(model, x):
     return torch.cat([model(b).float() for b in x.split(32)])
 
 
-def classify(root, name, train, val, rows, cfg, n):
-    out = root / (name + ".pred.json")
-    if out.exists():
-        return
-    x, y = train
-    device = x.device
-    classes = dataset(root, name, x, y)
+def fit_classifier(classes, name, checkpoint, cfg, n, *, snapshots=None):
+    device = classes[0].device
     seed(n, device)
     model = resnet().to(device)
     if device.type == "cuda":
         model.to(memory_format=torch.channels_last)
     opt = torch.optim.AdamW(model.parameters(), lr=0.001, weight_decay=0.0001)
     lr = torch.optim.lr_scheduler.CosineAnnealingLR(opt, cfg["classifier"])
-    checkpoint = root / (name + ".weights.pt")
     run = Fit(checkpoint, {"model": model}, {"opt": opt, "lr": lr}, device, cfg)
     labels = torch.arange(2, device=device).repeat_interleave(16)
+    if snapshots is not None:
+        # Count successful steps separately because AMP can skip an update.
+        completed = 0
+
+        def count_step(*_):
+            nonlocal completed
+            completed += 1
+
+        opt.register_step_post_hook(count_step)
 
     def step(i):
         batch = torch.cat(
@@ -72,9 +75,26 @@ def classify(root, name, train, val, rows, cfg, n):
             loss = F.cross_entropy(model(batch), labels)
         run.update(loss, opt)
         lr.step()
+        if snapshots is not None and i in snapshots:
+            snapshots[i] = (
+                completed,
+                {k: v.to("cpu", copy=True) for k, v in model.state_dict().items()},
+            )
         return {"loss": loss}
 
-    run.run(cfg["classifier"], 32, step, keep_final=name == "real")
+    run.run(
+        cfg["classifier"], 32, step, keep_final=name == "real" and snapshots is None
+    )
+    return model
+
+
+def classify(root, name, train, val, rows, cfg, n):
+    out = root / (name + ".pred.json")
+    if out.exists():
+        return
+    classes = dataset(root, name, *train)
+    checkpoint = root / (name + ".weights.pt")
+    model = fit_classifier(classes, name, checkpoint, cfg, n)
     logits = predict(model, val[0]).tolist()
     save(
         out,
