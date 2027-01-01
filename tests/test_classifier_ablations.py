@@ -1,6 +1,8 @@
 import pytest
 import torch
 
+from cowhorse.ablation_report import baseline, paired
+from cowhorse.data import manifest, split
 from cowhorse.duration import WIDTHS
 from cowhorse.models.resnet import resnet
 from cowhorse.train_classifier import fit_classifier, grayscale, jitter
@@ -40,3 +42,22 @@ def test_ablated_training(tmp_path, variant):
     restored = resnet(width)
     restored.load_state_dict(snapshots[2][1])
     assert torch.isfinite(restored.eval()(classes[0])).all()
+
+
+def test_archived_endpoint():
+    rows = manifest()
+    fits = baseline()
+    assert len(fits) == 90
+    for (fold, _, _), fit in fits.items():
+        _, held = split(rows, fold if fold == "final" else int(fold))
+        assert fit["paths"] == [r["path"] for r in held]
+        assert fit["step"] == 500
+        assert len(fit["logits"]) == len(held)
+
+
+def test_pairing():
+    new = [{"path": str(i), "label": 0, "pred": v} for i, v in enumerate([0, 0, 1, 0])]
+    old = [{**r, "pred": p} for r, p in zip(new, [1, 1, 0, 0])]
+    assert paired(new, old) == {"fixed": 2, "lost": 1, "delta_pp": 25}
+    with pytest.raises(AssertionError):
+        paired(new, old[::-1])
